@@ -1,0 +1,39 @@
+abs_value(x: int)
+requires x >= -2147483647
+returns r: int
+ensures r >= 0 and (r == x or r == -x)
+{
+    if (x >= 0) r = x;
+    else r = -x;
+}
+
+sum_prefix(n: int)
+requires 0 <= n and n <= 65536
+returns r: int
+ensures r >= 0 and 2 * r == n * (n - 1)
+uses i: int
+{
+    i = 0;
+    r = 0;
+    while (i < n)
+        invariant 0 <= i and i <= n and n <= 65536 and r >= 0 and 2 * r == i * (i - 1)
+    {
+        r = r + i;
+        i = i + 1;
+    }
+}
+
+divide(n: int, d: int)
+requires n >= 0 and d > 0
+returns q: int, r: int
+ensures q >= 0 and 0 <= r and r < d and n == q * d + r
+{
+    q = 0;
+    r = n;
+    while (r >= d)
+        invariant d > 0 and q >= 0 and r >= 0 and n == q * d + r
+    {
+        r = r - d;
+        q = q + 1;
+    }
+}
