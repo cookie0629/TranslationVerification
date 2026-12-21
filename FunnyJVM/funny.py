@@ -9,11 +9,13 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 
 from backend import emit_class
 from frontend import ROOT, analyze, lower
 
-BUILD = ROOT / "build"
+# Keep generated files separate from legacy, owner-only Windows artifacts.
+BUILD = ROOT / "build" / "jvm"
 HW2 = ROOT.parent / "HW2_FunnyParser_C"
 RUNTIME = ROOT / "runtime"
 WINDOWS = sys.platform == "win32"
@@ -45,10 +47,37 @@ def tool(name):
     return name + ".exe" if WINDOWS else name
 
 
+def current(target, sources):
+    # A Windows ACL can allow stat() while denying read/execute access.
+    try:
+        with target.open("rb") as stream:
+            if not stream.read(1):
+                return False
+            timestamp = os.fstat(stream.fileno()).st_mtime_ns
+    except (FileNotFoundError, PermissionError):
+        return False
+    return all(source.stat().st_mtime_ns <= timestamp for source in sources)
+
+
+def publish(source, target):
+    if not WINDOWS:
+        source.replace(target)
+        return
+    # A rename from a private TemporaryDirectory retains its owner-only ACL.
+    # Create the replacement in the destination so it inherits that folder's ACL.
+    sibling = target.with_name(f".{uuid4().hex}.tmp")
+    try:
+        with source.open("rb") as src, sibling.open("xb") as dst:
+            shutil.copyfileobj(src, dst)
+        sibling.replace(target)
+    finally:
+        sibling.unlink(missing_ok=True)
+
+
 def build_parser():
     target = BUILD / tool("funny_parser")
     sources = [HW2 / "parser.c", ROOT.parent / "HW1_FunnyLexer_C" / "main.c"]
-    if not target.exists() or any(s.stat().st_mtime_ns > target.stat().st_mtime_ns for s in sources):
+    if not current(target, sources):
         BUILD.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=BUILD) as tmp:
             binary = Path(tmp) / target.name
@@ -66,21 +95,19 @@ def build_parser():
                                 + result.stderr.decode(errors="replace").strip())
             else:
                 raise ValueError("cannot build HW2 parser\n" + "\n".join(failures))
-            binary.replace(target)
+            publish(binary, target)
     return target
 
 
 def build_runtime(output, jdk):
     sources = sorted(RUNTIME.glob("*.java"))
-    if all((output / f"{s.stem}.class").is_file()
-           and (output / f"{s.stem}.class").stat().st_mtime_ns >= s.stat().st_mtime_ns
-           for s in sources):
+    if all(current(output / f"{s.stem}.class", [s]) for s in sources):
         return
     with TemporaryDirectory(dir=output) as tmp:
         subprocess.run([jdk / tool("javac"), "--release", "11", "-encoding", "UTF-8",
                         "-d", tmp, *sources], check=True, timeout=60)
         for binary in Path(tmp).glob("*.class"):
-            binary.replace(output / binary.name)
+            publish(binary, output / binary.name)
 
 
 def compile_module(source, output, name, *, checks=False, optimize=True, dump=False):
@@ -108,7 +135,7 @@ def compile_module(source, output, name, *, checks=False, optimize=True, dump=Fa
         target = stage / f"{name}.class"
         target.write_bytes(binary)
         for file in stage.iterdir():
-            file.replace(output / file.name)
+            publish(file, output / file.name)
     return program
 
 

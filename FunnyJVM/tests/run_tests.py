@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -179,6 +180,31 @@ def test_jvm(output):
     print("PASS  Runtime predicates | assert, assume, formula expansion and disabled checks")
 
 
+def test_unreadable_cache(output):
+    # Windows can expose timestamps while denying access to the actual file.
+    import funny
+    parser = build_parser()
+    runner = output / "FunnyRunner.class"
+    inaccessible = {parser, runner}
+    original_open = Path.open
+
+    def open_cached(path, *args, **kwargs):
+        if path in inaccessible:
+            raise PermissionError(str(path))
+        return original_open(path, *args, **kwargs)
+
+    with patch.object(Path, "open", open_cached):
+        with patch.object(funny.subprocess, "run", side_effect=PermissionError("rebuild attempted")) as run:
+            for action in (build_parser, lambda: funny.build_runtime(output, jdk_bin())):
+                run.reset_mock()
+                try:
+                    action()
+                except PermissionError:
+                    pass
+                assert run.called, "unreadable cache reused"
+    print("PASS  Unreadable compiler and runtime caches trigger a rebuild")
+
+
 def test_cli(output):
     cli = [sys.executable, ROOT / "funny.py", DEMO, "-d", output, "--run"]
     for method, raw, status, fragment in [
@@ -198,6 +224,7 @@ if __name__ == "__main__":
         directory = Path(tmp)
         test_frontend(directory)
         test_jvm(directory)
+        test_unreadable_cache(directory)
         test_cli(directory)
         test_course(directory)
     print("All available Funny JVM checks passed.")

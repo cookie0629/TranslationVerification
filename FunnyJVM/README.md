@@ -14,9 +14,9 @@ python FunnyJVM/funny.py FunnyJVM/examples/demo.funny --run minmax --args '[[7,-
 python FunnyJVM/funny.py FunnyJVM/examples/demo.funny --run normalize --args '[[7,-2,10,1]]'
 ```
 
-Первая команда создаёт `FunnyJVM/build/classes/demo.class` и печатает сигнатуры. Следующие четыре команды выводят соответственно `120`, `720`, `[-2, 10]` и `[-2, 10, 10, 1]`. Внешний JSON-список содержит аргументы функции. Для одного массива нужны две пары квадратных скобок.
+Первая команда создаёт `FunnyJVM/build/jvm/classes/demo.class` и печатает сигнатуры. Следующие четыре команды выводят соответственно `120`, `720`, `[-2, 10]` и `[-2, 10, 10, 1]`. Внешний JSON-список содержит аргументы функции. Для одного массива нужны две пары квадратных скобок.
 
-При первой сборке скрипт компилирует парсер в `FunnyJVM/build` и два общих класса среды выполнения в каталог результата. При изменении исходников скрипт пересобирает их. Для выбора инструментов можно задать `CC` и `JAVA_HOME`. На Windows скрипт также ищет JDK в каталогах `Program Files/Java` на дисках C и D. Для работы Clang на Windows нужны системные заголовки и компоновщик.
+При первой сборке скрипт компилирует парсер в `FunnyJVM/build/jvm` и два общих класса среды выполнения в каталог результата. При изменении исходников скрипт пересобирает их. Для выбора инструментов можно задать `CC` и `JAVA_HOME`. На Windows скрипт также ищет JDK в каталогах `Program Files/Java` на дисках C и D. Для работы Clang на Windows нужны системные заголовки и компоновщик.
 
 ## Интерфейс
 
@@ -58,8 +58,8 @@ python FunnyJVM/funny.py TVDSL/project/examples/step06/bad_modify_param_array.fu
 
 ```powershell
 python FunnyJVM/funny.py FunnyJVM/examples/demo.funny --class-name FunnyDemo
-javap -classpath FunnyJVM/build/classes -public -s -c FunnyDemo
-java -Xverify:all -cp FunnyJVM/build/classes FunnyRunner FunnyDemo minmax '[7,-2,10,1]'
+javap -classpath FunnyJVM/build/jvm/classes -public -s -c FunnyDemo
+java -Xverify:all -cp FunnyJVM/build/jvm/classes FunnyRunner FunnyDemo minmax '[7,-2,10,1]'
 ```
 
 Полный прогон запускается одной командой.
