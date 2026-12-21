@@ -1,0 +1,41 @@
+minmax(a: int[]) requires length(a) > 0 returns mn: int, mx: int uses i {
+    mn = a[0];
+    mx = a[0];
+    i = 1;
+    while (i < length(a)) invariant 1 <= i and i <= length(a) {
+        if (a[i] < mn) mn = a[i];
+        if (a[i] > mx) mx = a[i];
+        i = i + 1;
+    }
+}
+
+normalize(a: int[]) requires length(a) >= 2 returns b: int[] uses lo, hi {
+    b = a;
+    lo, hi = minmax(b);
+    b[0] = lo;
+    b[1] = hi;
+}
+
+countdown(n: int) returns r: int uses remaining {
+    remaining = n;
+    r = 0;
+    while (remaining > 0) {
+        r = r + 1;
+        remaining = remaining - 1;
+    }
+}
+
+fact(n: int) requires n >= 0 returns r: int {
+    if (n == 0) r = 1;
+    else r = n * fact(n - 1);
+}
+
+divide(x: int, y: int) returns r: int {
+    assume y != 0;
+    r = x / y;
+    assert r * y == x;
+}
+
+main() returns r: int {
+    r = fact(5) + 0;
+}

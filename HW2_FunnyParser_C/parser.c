@@ -15,6 +15,7 @@ typedef struct Node {
 
 static Token *tokens;
 static int token_count, token_capacity, cursor, errors;
+static bool project_mode;
 static int *scanner_table, *scanner_accept, scanner_start, scanner_sink;
 typedef struct { int line, col; char *message; } Diagnostic;
 static Diagnostic *diagnostics;
@@ -89,6 +90,18 @@ static void initialize_scanner(void) {
 static void tokenize(const char *source) {
     int length = (int)strlen(source), offset = 0, line = 1, col = 1;
     while (offset < length) {
+        /* The course project includes UTF-8 comments and the printed arrow. */
+        if (project_mode && !strncmp(source + offset, "//", 2)) {
+            int n = (int)strcspn(source + offset, "\r\n");
+            offset += n;
+            col += n;
+            continue;
+        }
+        if (project_mode && !strncmp(source + offset, "\xE2\x86\x92", 3)) {
+            append_token("ARROW", "->", 2, line, col++);
+            offset += 3;
+            continue;
+        }
         int state = scanner_start, best_rule = -1, best_end = offset;
         int j = offset;
         while (j < length && (unsigned char)source[j] < ASCII_N) {
@@ -152,7 +165,7 @@ static Node *parse_expression(int min_prec, bool predicate);
 static Node *parse_statement(void);
 
 static int precedence(const char *kind, bool predicate) {
-    if (!strcmp(kind, "ARROW")) return predicate ? 0 : 10;
+    if (!strcmp(kind, "ARROW")) return predicate && !project_mode ? 0 : 10;
     if (!strcmp(kind, "KW_OR")) return 20;
     if (!strcmp(kind, "KW_AND")) return 30;
     if (!strcmp(kind, "EQ") || !strcmp(kind, "NE") ||
@@ -381,6 +394,7 @@ static Node *parse_declaration(void) {
         Node *formula = node("Formula", name, name->text);
         child(formula, params);
         child(formula, parse_expression(1, true));
+        if (project_mode) accept("SEMICOLON");
         return formula;
     }
     Node *fn = node("Function", name, name->text);
@@ -512,16 +526,18 @@ static char *read_source(FILE *f) {
 }
 
 int main(int argc, char **argv) {
-    bool json_output = false;
+    bool json_output = false, tokens_only = false;
     const char *path = NULL;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--json")) json_output = true;
+        else if (!strcmp(argv[i], "--project")) project_mode = true;
+        else if (!strcmp(argv[i], "--tokens")) tokens_only = true;
         else if (!strcmp(argv[i], "--help")) {
-            printf("usage: %s [--json] [file.funny]\n", argv[0]);
+            printf("usage: %s [--project] [--json | --tokens] [file.funny]\n", argv[0]);
             printf("default: readable AST tree; --json: machine-readable AST on stdout\n");
             return 0;
         } else if (argv[i][0] == '-' || path) {
-            fprintf(stderr, "usage: %s [--json] [file.funny]\n", argv[0]);
+            fprintf(stderr, "usage: %s [--project] [--json | --tokens] [file.funny]\n", argv[0]);
             return 2;
         } else path = argv[i];
     }
@@ -531,8 +547,16 @@ int main(int argc, char **argv) {
     if (f != stdin) fclose(f);
     initialize_scanner();
     tokenize(source);
-    Node *module = parse_module();
-    if (json_output) {
+    Node *module = tokens_only ? NULL : parse_module();
+    if (tokens_only) {
+        for (int i = 0; i < token_count; i++) {
+            Token *t = &tokens[i];
+            printf("%d:%d %s", t->line, t->col, t->kind);
+            if (*t->text) printf(" %s", t->text);
+            putchar('\n');
+        }
+        print_diagnostics(stderr);
+    } else if (json_output) {
         print_node(module, 0);
         putchar('\n');
         print_diagnostics(stderr);

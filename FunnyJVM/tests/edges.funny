@@ -1,0 +1,65 @@
+positive(x: int) => x > 0;
+
+bounds(a: int[], i: int) returns r: int {
+    r = a[i];
+}
+
+copycheck(a: int[]) returns r: int {
+    b = a;
+    b[0] = 99;
+    r = a[0] + b[0];
+}
+
+mixed(a: int[]) returns b: int[], n: int {
+    b = a;
+    b[0] = 3;
+    n = length(a);
+}
+
+unpack(a: int[]) returns r: int {
+    b, n = mixed(a);
+    r = b[0] + n;
+}
+
+logic(x: int) returns r: int {
+    r = 0;
+    if (x != 0 and 10 / x >= 2) r = r + 1;
+    if (x == 0 or 10 / x > 2) r = r + 2;
+    if (x != 0 -> not (10 / x < 2)) r = r + 4;
+}
+
+predicate(x: int) returns r: int {
+    assert positive(x);
+    r = x;
+}
+
+skip(x: int) returns r: int {
+    assert 1 / x > 0;
+    r = 7;
+}
+
+order(a: int[], x: int) returns r: int {
+    r = add(a[0], 1 / x);
+}
+
+add(x: int, y: int) returns r: int {
+    r = x + y;
+}
+
+nested(n: int) returns r: int {
+    i = 0;
+    r = 0;
+    while (i < n) {
+        j = i;
+        while (j > 0) {
+            r = r + 1;
+            j = j - 1;
+        }
+        i = i + 1;
+    }
+}
+
+unused(x: int) returns r: int {
+    dead = 12 / x;
+    r = 1;
+}
